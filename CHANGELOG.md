@@ -4,7 +4,7 @@ What changes for whoever uses Then, newest first. Earlier versions are in the [r
 
 Lo que cambia para quien usa Then, lo más nuevo primero. Las versiones anteriores están en los [releases](https://github.com/gaboxdev/then/releases).
 
-## 1.2.0
+## 1.2.0 (2026-12-23)
 
 **English**
 
