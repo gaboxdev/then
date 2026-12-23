@@ -22,7 +22,7 @@ Lo que cambia para quien usa Then, lo más nuevo primero. Las versiones anterior
 - **Quieter.** One chime, not two, when plan-progress already rang for the same ending. A turn sent back for its options also brings the plan-progress bars it left open up to date. `claude -p` and SDK scripts get no options, no reminder and no sound.
 - **One pick, one message.** A double click sends one option, and a pick that does not go through leaves the options up.
 - **Shorter options** that combine better, in the order to do them. The rule is a bit longer for it: about 400 tokens.
-- **Codex:** the hook also works on Node 23.6 to 24.1, where it did nothing. The README adds a `matcher` that puts the rule back after a clear or a compact: copy it.
+- **Codex:** the hook also works on Node 23.6 to 24.1, where it did nothing, and inside a CommonJS project. The README adds a `matcher` that puts the rule back after a clear or a compact: copy it.
 
 **Español**
 
@@ -40,7 +40,7 @@ Lo que cambia para quien usa Then, lo más nuevo primero. Las versiones anterior
 - **Menos ruido.** Un sonido, no dos, cuando plan-progress ya sonó por el mismo final. Si Claude olvida las opciones, al pedírselas también se le pide poner al día las barras de plan-progress que dejó abiertas. En `claude -p` y los scripts del SDK no hay opciones, ni recordatorio, ni sonido.
 - **Una elección, un mensaje.** Un doble clic manda una sola opción, y si la elección no entra, las opciones siguen ahí.
 - **Opciones más cortas** que se combinan mejor, en el orden en que conviene hacerlas. Por eso la regla es un poco más larga: unos 400 tokens.
-- **Codex:** el hook también sirve en Node 23.6 a 24.1, donde no hacía nada. El README trae un `matcher` que vuelve a poner la regla después de un clear o un compact: cópialo.
+- **Codex:** el hook también sirve en Node 23.6 a 24.1, donde no hacía nada, y dentro de un proyecto CommonJS. El README trae un `matcher` que vuelve a poner la regla después de un clear o un compact: cópialo.
 
 ## 1.1.2 (2026-11-09)
 
