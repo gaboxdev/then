@@ -17,7 +17,7 @@ for (const surface of ['terminal', 'desktop'] as const) {
     on('command.register', () => ({ value: { command: 'then' } }))
     on('session.start', (_, e) => ({ cwd: e.cwd }))
     on('turn.step', async function* (_, e) {
-      return { turnId: e.turnId, index: e.index, answer: REPLY, toolUses: [] }
+      return { turnId: e.turnId, index: e.index, answer: REPLY, toolUses: [], stopReason: 'end_turn', usage: null }
     })
     on('store.get', () => ({ value: undefined }))
     on('clock.now', () => ({ value: 1000 }))
@@ -51,3 +51,36 @@ for (const surface of ['terminal', 'desktop'] as const) {
     }
   })
 }
+
+test('a detail as short as the rule asks is read whole from 100 columns up, before any dots', { options: { language: 'español' } }, async ($, on) => {
+  let answer = REPLY
+  on('command.register', () => ({ value: { command: 'then' } }))
+  on('session.start', (_, e) => ({ cwd: e.cwd }))
+  on('turn.step', async function* (_, e) {
+    return { turnId: e.turnId, index: e.index, answer, toolUses: [], stopReason: 'end_turn', usage: null }
+  })
+  on('store.get', () => ({ value: undefined }))
+  on('clock.now', () => ({ value: 1000 }))
+  on('config.list', () => ({ value: [] }))
+  on('ui.render', ($, e) => {
+    const { Box } = $.ui.resolve(e)
+
+    return <Box />
+  })
+  await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
+  // six words; a longer one where the strip has grown past 110 cells
+  for (const [cols, detail] of [
+    [100, 'solo mis archivos, sin nada ajeno'],
+    [120, 'solo mis archivos, dejando fuera la otra sesión'],
+    [160, 'solo mis archivos, dejando fuera lo de la otra sesión abierta'],
+  ] as const) {
+    answer = REPLY.replace('solo mis archivos, sin lo ajeno', detail)
+    const stream = $.turn.step({ turnId: 't1', index: 0, model: 'm', messageCount: 1 } as never)
+    for await (const chunk of stream) void chunk
+    await stream.result
+    const ui = await $.ui.mount({ plugin: 'then', component: 'AbovePrompt', requestId: `corto-${cols}`, surface: 'terminal', props: { hasSurvey: false, isWorking: false, maxRows: 20, bodyColumns: cols } } as never)
+    const client = (await ui.find({ type: 'Client', key: 'detalle-1000-2' })) as unknown as { props?: { width?: number } } | undefined
+    expect({ cols, isWhole: Number(client?.props?.width ?? 0) >= detail.length }).toEqual({ cols, isWhole: true })
+    await ui.unmount()
+  }
+})

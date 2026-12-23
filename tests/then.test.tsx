@@ -1,4 +1,4 @@
-import { expect, test } from 'claude-code/testing'
+import { expect, mock, test } from 'claude-code/testing'
 import type { Mounted } from 'claude-code/testing'
 
 const BAND = {
@@ -33,7 +33,7 @@ test('the band draws the four options and a typed pick reaches the model', { opt
   on('command.register', () => ({ value: { command: 'then' } }))
   on('session.start', (_, e) => ({ cwd: e.cwd }))
   on('turn.step', async function* (_, e) {
-    return { turnId: e.turnId, index: e.index, answer: reply, toolUses: [] }
+    return { turnId: e.turnId, index: e.index, answer: reply, toolUses: [], stopReason: 'end_turn', usage: null }
   })
   on('prompt.submit', (_, e) => ({ text: e.text, context: e.context }))
   on('store.get', () => ({ value: undefined }))
@@ -86,20 +86,26 @@ test('the band draws the four options and a typed pick reaches the model', { opt
   await after.unmount()
 })
 
-test('a bare digit in the empty composer picks at once', { options: { language: 'español' } }, async ($, on) => {
+test('a bare digit in the empty composer picks with no Enter, and one inside a draft types as usual', { options: { language: 'español' } }, async ($, on) => {
+  const clock = mock.clock(on, { now: 1000 })
+  let box = ''
   const sent: string[] = []
   on('command.register', () => ({ value: { command: 'then' } }))
   on('session.start', (_, e) => ({ cwd: e.cwd }))
   on('turn.step', async function* (_, e) {
-    return { turnId: e.turnId, index: e.index, answer: reply, toolUses: [] }
+    return { turnId: e.turnId, index: e.index, answer: reply, toolUses: [], stopReason: 'end_turn', usage: null }
   })
   on('prompt.submit', (_, e) => {
     sent.push(e.text)
     return { text: e.text }
   })
   on('prompt.edit', (_, e) => ({ text: e.text + e.inputText, cursor: e.cursor + 1 }))
+  on('prompt.read', () => ({ value: { text: box, cursor: box.length } }))
+  on('prompt.fill', (_, e) => {
+    box = (e as { text: string }).text
+    return { isFilled: true, text: box, cursor: box.length }
+  })
   on('store.get', () => ({ value: undefined }))
-  on('clock.now', () => ({ value: 1000 }))
   on('config.list', () => ({ value: [] }))
   on('tool.call', () => ({ result: 'engine' }))
   on('ui.render', ($, e) => {
@@ -115,13 +121,15 @@ test('a bare digit in the empty composer picks at once', { options: { language: 
   // a digit inside a draft types as usual
   // the composer's edits, as the engine raises them; the testing $ does not type this call
   const edit = ($.prompt as unknown as { edit: (e: unknown) => Promise<{ text: string }> }).edit
-  const typed = await edit({ origin: { kind: 'composer' }, text: 'hola ', cursor: 5, start: 5, end: 5, inputText: '2' } as never)
+  const typed = await edit({ origin: { kind: 'composer' }, text: 'hola ', cursor: 5, start: 5, end: 5, inputText: '2', key: { key: '2' } } as never)
   expect(typed.text).toBe('hola 2')
 
-  const r = await edit({ origin: { kind: 'composer' }, text: '', cursor: 0, start: 0, end: 0, inputText: '2' } as never)
-  expect(r.text).toBe('')
-  // the pick is submitted after the key is consumed
-  for (let i = 0; i < 2000 && sent.length === 0; i++) await Promise.resolve()
+  const r = await edit({ origin: { kind: 'composer' }, text: '', cursor: 0, start: 0, end: 0, inputText: '2', key: { key: '2' } } as never)
+  // it lands in the box and goes from there a moment later (what is typed meanwhile: motor.test.tsx)
+  expect(r.text).toBe('2')
+  box = r.text
+  await clock.advance(500)
+  expect(box).toBe('')
   expect(sent[0]).toContain('Opción 2: Commitear lo propio')
   await ui.unmount()
 })
@@ -131,7 +139,7 @@ test('row 5 is free: the band stays while the person writes their own', { option
   on('command.register', () => ({ value: { command: 'then' } }))
   on('session.start', (_, e) => ({ cwd: e.cwd }))
   on('turn.step', async function* (_, e) {
-    return { turnId: e.turnId, index: e.index, answer: reply, toolUses: [] }
+    return { turnId: e.turnId, index: e.index, answer: reply, toolUses: [], stopReason: 'end_turn', usage: null }
   })
   on('prompt.submit', (_, e) => {
     sent.push({ text: e.text, context: e.context })
@@ -152,7 +160,7 @@ test('row 5 is free: the band stays while the person writes their own', { option
   await offer($, block(OPTIONS))
   const ui = await $.ui.mount(BAND as never)
   const edit = ($.prompt as unknown as { edit: (e: unknown) => Promise<{ text: string }> }).edit
-  const key = (text: string, inputText: string) => edit({ origin: { kind: 'composer' }, text, cursor: text.length, start: text.length, end: text.length, inputText })
+  const key = (text: string, inputText: string) => edit({ origin: { kind: 'composer' }, text, cursor: text.length, start: text.length, end: text.length, inputText, key: { key: inputText } })
 
   expect((await key('', '5')).text).toBe('')
   for (let i = 0; i < 50; i++) await Promise.resolve()
@@ -175,7 +183,7 @@ test('a long detail scrolls under the pointer and settles back when it leaves', 
   on('command.register', () => ({ value: { command: 'then' } }))
   on('session.start', (_, e) => ({ cwd: e.cwd }))
   on('turn.step', async function* (_, e) {
-    return { turnId: e.turnId, index: e.index, answer: reply, toolUses: [] }
+    return { turnId: e.turnId, index: e.index, answer: reply, toolUses: [], stopReason: 'end_turn', usage: null }
   })
   on('store.get', () => ({ value: undefined }))
   on('clock.now', () => ({ value: 1000 }))
@@ -213,7 +221,7 @@ test('a cut title scrolls under the pointer too, and a click on it still picks i
   on('command.register', () => ({ value: { command: 'then' } }))
   on('session.start', (_, e) => ({ cwd: e.cwd }))
   on('turn.step', async function* (_, e) {
-    return { turnId: e.turnId, index: e.index, answer: reply, toolUses: [] }
+    return { turnId: e.turnId, index: e.index, answer: reply, toolUses: [], stopReason: 'end_turn', usage: null }
   })
   on('prompt.submit', (_, e) => {
     sent.push(e.text)
@@ -231,7 +239,8 @@ test('a cut title scrolls under the pointer too, and a click on it still picks i
 
   await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
   await offer($, block([{ title: LONG_TITLE, detail: 'corto' }, ...OPTIONS.slice(1)]))
-  const ui = (await $.ui.mount(BAND as never)) as unknown as Mounted<'terminal', 'AbovePrompt'>
+  // narrow enough to cut it: a title has up to 48 cells where they are to be had
+  const ui = (await $.ui.mount({ ...BAND, props: { ...BAND.props, bodyColumns: 50 } } as never)) as unknown as Mounted<'terminal', 'AbovePrompt'>
   // a title that fits stays plain text inside its Button; only the cut one gets a scroller
   expect(await ui.find({ type: 'Client', key: 'titulo-1000-2' })).toBe(undefined)
   const key = 'titulo-1000-1'
@@ -259,7 +268,7 @@ test('the color option paints the band', { options: { theme: 'color', color: 'cu
   on('command.register', () => ({ value: { command: 'then' } }))
   on('session.start', (_, e) => ({ cwd: e.cwd }))
   on('turn.step', async function* (_, e) {
-    return { turnId: e.turnId, index: e.index, answer: reply, toolUses: [] }
+    return { turnId: e.turnId, index: e.index, answer: reply, toolUses: [], stopReason: 'end_turn', usage: null }
   })
   on('store.get', () => ({ value: undefined }))
   on('clock.now', () => ({ value: 1000 }))
@@ -287,7 +296,7 @@ test('/then color changes the band at once, in either language', { options: { la
   on('command.register', () => ({ value: { command: 'then' } }))
   on('session.start', (_, e) => ({ cwd: e.cwd }))
   on('turn.step', async function* (_, e) {
-    return { turnId: e.turnId, index: e.index, answer: reply, toolUses: [] }
+    return { turnId: e.turnId, index: e.index, answer: reply, toolUses: [], stopReason: 'end_turn', usage: null }
   })
   on('store.get', () => ({ value: undefined }))
   on('store.set', (_, e) => {
@@ -327,7 +336,7 @@ test('the reply is drawn without its block, and a turn with options chimes', { o
   on('command.register', () => ({ value: { command: 'then' } }))
   on('session.start', (_, e) => ({ cwd: e.cwd }))
   on('turn.step', async function* (_, e) {
-    return { turnId: e.turnId, index: e.index, answer: reply, toolUses: [] }
+    return { turnId: e.turnId, index: e.index, answer: reply, toolUses: [], stopReason: 'end_turn', usage: null }
   })
   on('turn.complete', () => ({ text: '' }))
   on('turn.start', (_, e) => ({ turnId: (e as { turnId: string }).turnId }))
@@ -338,7 +347,7 @@ test('the reply is drawn without its block, and a turn with options chimes', { o
   })
   on('process.run', (_, e) => {
     played.push(JSON.stringify(e))
-    return { value: { exitCode: 0, stdout: '', stderr: '' } }
+    return { value: { exitCode: 0, stdout: '', stderr: '', isStdoutTruncated: false, isStderrTruncated: false } }
   })
   on('store.get', () => ({ value: undefined }))
   on('clock.now', () => ({ value: 1000 }))
@@ -368,7 +377,7 @@ test('+ picks several: the rows mark as the numbers are typed, Enter sends them 
   on('command.register', () => ({ value: { command: 'then' } }))
   on('session.start', (_, e) => ({ cwd: e.cwd }))
   on('turn.step', async function* (_, e) {
-    return { turnId: e.turnId, index: e.index, answer: reply, toolUses: [] }
+    return { turnId: e.turnId, index: e.index, answer: reply, toolUses: [], stopReason: 'end_turn', usage: null }
   })
   on('prompt.submit', (_, e) => {
     sent.push({ text: e.text, context: e.context })
@@ -425,7 +434,7 @@ test('every option row has a box beside its number; ticking one starts picking s
   on('command.register', () => ({ value: { command: 'then' } }))
   on('session.start', (_, e) => ({ cwd: e.cwd }))
   on('turn.step', async function* (_, e) {
-    return { turnId: e.turnId, index: e.index, answer: reply, toolUses: [] }
+    return { turnId: e.turnId, index: e.index, answer: reply, toolUses: [], stopReason: 'end_turn', usage: null }
   })
   on('prompt.fill', (_, e) => {
     filled.push((e as { text: string }).text)
@@ -459,7 +468,7 @@ test('the usage theme, the default, paints each row by what it spends; /then tem
   on('command.register', () => ({ value: { command: 'then' } }))
   on('session.start', (_, e) => ({ cwd: e.cwd }))
   on('turn.step', async function* (_, e) {
-    return { turnId: e.turnId, index: e.index, answer: reply, toolUses: [] }
+    return { turnId: e.turnId, index: e.index, answer: reply, toolUses: [], stopReason: 'end_turn', usage: null }
   })
   on('store.get', () => ({ value: undefined }))
   on('store.set', () => ({ value: undefined }))
@@ -479,8 +488,8 @@ test('the usage theme, the default, paints each row by what it spends; /then tem
     { title: 'Escribir un chequeo', usage: 'high' },
     { title: 'Dejarlo así', usage: 'none' },
   ], 2))
-  const pillOf = async (ui: { find: (q: unknown) => Promise<unknown> }, n: number) =>
-    ((await ui.find({ type: 'Text', text: new RegExp(`^ ${n} $`) })) as { props: { backgroundColor: string } }).props.backgroundColor
+  const pillOf = async (ui: Mounted, n: number) =>
+    ((await ui.find({ type: 'Text', text: new RegExp(`^ ${n} $`) })) as unknown as { props: { backgroundColor: string } }).props.backgroundColor
   const ui = await $.ui.mount(BAND as never)
   expect([await pillOf(ui, 1), await pillOf(ui, 2), await pillOf(ui, 3), await pillOf(ui, 4)]).toEqual(['#18883a', '#ad6400', '#c5353e', '#6b6a73'])
   await ui.unmount()
@@ -497,7 +506,7 @@ test('the suggested star twinkles on a clock of its own', { options: { language:
   on('command.register', () => ({ value: { command: 'then' } }))
   on('session.start', (_, e) => ({ cwd: e.cwd }))
   on('turn.step', async function* (_, e) {
-    return { turnId: e.turnId, index: e.index, answer: reply, toolUses: [] }
+    return { turnId: e.turnId, index: e.index, answer: reply, toolUses: [], stopReason: 'end_turn', usage: null }
   })
   on('store.get', () => ({ value: undefined }))
   on('clock.now', () => ({ value: 1000 }))
@@ -526,4 +535,48 @@ test('the suggested star twinkles on a clock of its own', { options: { language:
   // bright, warm, dim, warm: at least three shades in one round
   expect(new Set(colors).size).toBe(3)
   await ui.unmount()
+})
+
+test('ticking a row keeps what was already written beside the numbers', { options: { language: 'español' } }, async ($, on) => {
+  let box = ''
+  on('command.register', () => ({ value: { command: 'then' } }))
+  on('session.start', (_, e) => ({ cwd: e.cwd }))
+  on('turn.step', async function* (_, e) {
+    return { turnId: e.turnId, index: e.index, answer: reply, toolUses: [], stopReason: 'end_turn', usage: null }
+  })
+  on('prompt.submit', (_, e) => ({ text: e.text, context: e.context }))
+  on('prompt.read', () => ({ value: { text: box, cursor: box.length } }))
+  on('prompt.fill', (_, e) => {
+    box = (e as { text: string }).text
+    return { isFilled: true, text: box, cursor: box.length }
+  })
+  on('store.get', () => ({ value: undefined }))
+  on('clock.now', () => ({ value: 1000 }))
+  on('config.list', () => ({ value: [] }))
+  on('ui.render', ($, e) => {
+    const { Box } = $.ui.resolve(e)
+
+    return <Box />
+  })
+  await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
+  await offer($, block(OPTIONS, 2))
+  // [what the box holds, the rows clicked, what it holds then]
+  for (const [typed, clicks, then] of [
+    ['+1 y sube', [3], '+1 3 y sube'],
+    ['2 pero sin commit', [4, 2], '+4 pero sin commit'],
+    ['arregla los 3 avisos', [1, 1], 'arregla los 3 avisos'],
+    // a number that opens the person's own words is not one more row
+    ['3 archivos fallan', [2], '+2 — 3 archivos fallan'],
+    ['3 archivos fallan', [2, 4, 2], '+4 — 3 archivos fallan'],
+    ['', [2], '+2'],
+  ] as const) {
+    box = typed
+    await offer($, block(OPTIONS, 2))
+    const ui = await $.ui.mount(BAND as never)
+    for (const n of clicks) await ui.press({ key: `casilla-${n}` } as never)
+    expect({ typed, box }).toEqual({ typed, box: then })
+    await ui.unmount()
+    // sending anything clears the ticks
+    await $.prompt.submit({ text: 'otra cosa', wait: false, origin: { kind: 'composer' } } as never)
+  }
 })

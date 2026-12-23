@@ -1,3 +1,4 @@
+import type { On } from 'claude-code'
 import { expect, mock, test } from 'claude-code/testing'
 
 import { RULES, RULES_WITH_WAKEUPS, awaitedWork } from '../hooks/protocol'
@@ -65,14 +66,14 @@ test('a turn that ends with options writes them to the mailbox, and a pick there
   })
   on('fs.read', (_, e) => {
     if (!(key(e.path) in files)) throw new Error('ENOENT')
-    return { value: files[key(e.path)] }
+    return { value: files[key(e.path)] ?? '' }
   })
   on('classic.Stop', () => {
     offerAtStop = files[`${BASE}.offer.json`]
     return {}
   })
   on('turn.step', async function* (_, e) {
-    return { turnId: e.turnId, index: e.index, answer: REPLY, toolUses: [] }
+    return { turnId: e.turnId, index: e.index, answer: REPLY, toolUses: [], stopReason: 'end_turn', usage: null }
   })
   on('prompt.submit', (_, e) => {
     sent.push(e.text)
@@ -128,17 +129,17 @@ const WAITING_BAND = {
   props: { hasSurvey: false, isWorking: false, maxRows: 20, bodyColumns: 100 },
 } as const
 
-function drawsNothingBeneath(on: (name: never, fn: never) => void) {
-  on('ui.render' as never, (($: never, e: never) => {
-    const { Box } = ($ as { ui: { resolve: (e: never) => { Box: 'Box' } } }).ui.resolve(e)
+function drawsNothingBeneath(on: On) {
+  on('ui.render', ($, e) => {
+    const { Box } = $.ui.resolve(e)
 
     return <Box />
-  }) as never)
+  })
 }
 
 test('a turn paused on a workflow or a shell is not sent back, and the band says what it waits for until the next turn', { options: { language: 'español' } }, async ($, on) => {
   bareSession(on as never)
-  drawsNothingBeneath(on as never)
+  drawsNothingBeneath(on)
   await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
   await $.turn.start({ turnId: 't1' } as never)
   await $.tool.call({ tool: 'Workflow' } as never)
@@ -161,8 +162,8 @@ test('a turn paused on a workflow or a shell is not sent back, and the band says
 
 test('a shell counts as a wait by how it is run, not by a word in its command', () => {
   const shell = (command: string) => awaitedWork([{ id: 's', type: 'shell', description: 'tarea', command }]).length
-  for (const ends of ['npm test 2>/dev/null', 'cd server && npm run build', 'npm run build', 'jest --watch=false', 'docker compose up --build -d', 'tail -n 5 log.txt']) expect(shell(ends)).toBe(1)
-  for (const never of ['npm run dev', 'pnpm dev:web', 'npm start', 'npx vite', 'npx next dev -p 3000', 'jest --watch', 'tail -n 5 -f log.txt', 'python -m http.server', 'uvicorn app:app', 'docker compose up --build']) expect(shell(never)).toBe(0)
+  for (const ends of ['npm test 2>/dev/null', 'cd server && npm run build', 'npm run build', 'jest --watch=false', 'docker compose up --build -d', 'tail -n 5 log.txt', 'docker compose up --detach', 'vite build', 'npx vite --config a.ts build', 'next build', 'node scripts/build-server.mjs', 'npm --prefix server run build', 'pnpm --filter dev build', 'npm install --save-dev x', 'npx tsc --noEmit', 'npx vitest --run', 'gh pr checks 12 --watch', 'gh.exe run watch 5 --watch']) expect({ command: ends, waits: shell(ends) }).toEqual({ command: ends, waits: 1 })
+  for (const never of ['gh pr view 12 && npx vitest --watch', 'npm run dev', 'pnpm dev:web', 'npm start', 'npx vite', 'npx next dev -p 3000', 'jest --watch', 'tail -n 5 -f log.txt', 'python -m http.server', 'uvicorn app:app', 'docker compose up --build', 'npm.cmd run dev', 'pnpm --filter web dev', 'pnpm -C apps/web dev', 'npm --prefix web run dev', 'pnpm tauri dev', 'cargo tauri dev', 'npx vite --port 3000', 'npx vite --config a.ts', 'npx serve dist', 'npx tsc -w', 'npx tsx src/server.ts', 'node scripts/dev.mjs', 'node server.mjs']) expect({ command: never, waits: shell(never) }).toEqual({ command: never, waits: 0 })
 })
 
 test('only Claude Code gets the exception for waiting: Codex is not woken', () => {
@@ -172,7 +173,7 @@ test('only Claude Code gets the exception for waiting: Codex is not woken', () =
 
 test('a one-shot wake-up is a wait and a recurring one is not', { options: { language: 'español' } }, async ($, on) => {
   bareSession(on as never)
-  drawsNothingBeneath(on as never)
+  drawsNothingBeneath(on)
   await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
   await $.turn.start({ turnId: 't1' } as never)
   await $.tool.call({ tool: 'ScheduleWakeup' } as never)
@@ -190,7 +191,7 @@ test('a one-shot wake-up is a wait and a recurring one is not', { options: { lan
 test('a shell a turn gave options over stops counting as a wait', { options: { language: 'español' } }, async ($, on) => {
   bareSession(on as never)
   on('turn.step', async function* (_, e) {
-    return { turnId: e.turnId, index: e.index, answer: REPLY, toolUses: [] }
+    return { turnId: e.turnId, index: e.index, answer: REPLY, toolUses: [], stopReason: 'end_turn', usage: null }
   })
   on('clock.now', () => ({ value: 1000 }))
   await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })

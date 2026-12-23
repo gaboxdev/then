@@ -6,7 +6,7 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname } from 'node:path'
 
-import { FREE, NUDGE, RULES, mailboxOf, offerBody, parseBlock, parsePick, pickContext } from '../hooks/protocol.ts'
+import { ASKS, FREE, NUDGE, RULES_FOR_CODEX, isEmptyFree, mailboxOf, offerBody, parseBlock, parsePick, pickContext } from '../hooks/protocol.ts'
 
 type HookInput = {
   hook_event_name?: string
@@ -36,7 +36,7 @@ export function handle(e: HookInput, now = Date.now()): object | null {
   const base = e.transcript_path && e.session_id ? mailboxOf(e.transcript_path, e.session_id) : null
   switch (e.hook_event_name) {
     case 'SessionStart':
-      return { hookSpecificOutput: { hookEventName: 'SessionStart', additionalContext: RULES } }
+      return { hookSpecificOutput: { hookEventName: 'SessionStart', additionalContext: RULES_FOR_CODEX } }
 
     // whatever is sent ends the offer; a pick among it travels with the prompt as the options it names
     case 'UserPromptSubmit': {
@@ -46,7 +46,7 @@ export function handle(e: HookInput, now = Date.now()): object | null {
       writeOffer(base, offerBody('codex', null))
       const pick = parsePick(e.prompt ?? '')
       if (!pick || pick.picks.some(n => n > o.options.length && n !== FREE)) return null
-      if (pick.picks.includes(FREE) && !pick.rest) return null
+      if (isEmptyFree(pick)) return null
       return { hookSpecificOutput: { hookEventName: 'UserPromptSubmit', additionalContext: pickContext(o, pick.picks, pick.rest) } }
     }
 
@@ -54,7 +54,7 @@ export function handle(e: HookInput, now = Date.now()): object | null {
     case 'Stop': {
       const said = (e.last_assistant_message ?? '').trim()
       const parsed = parseBlock(said)
-      if (!parsed && !e.stop_hook_active && said && !/[?？]\s*$/.test(said)) return { decision: 'block', reason: NUDGE }
+      if (!parsed && !e.stop_hook_active && said && !ASKS.test(said)) return { decision: 'block', reason: NUDGE }
       if (base) writeOffer(base, offerBody('codex', parsed ? { id: now, options: parsed.options, suggested: parsed.suggested } : null))
       return null
     }
@@ -62,7 +62,8 @@ export function handle(e: HookInput, now = Date.now()): object | null {
   return null
 }
 
-if (import.meta.main) {
+// `import.meta.main` came in Node 24.2: before it, undefined, the hook would exit without a word. Only an import says false
+if (import.meta.main !== false) {
   let input = ''
   process.stdin.setEncoding('utf8')
   process.stdin.on('data', chunk => (input += chunk))
