@@ -44,17 +44,24 @@ const str = (v: unknown, max: number) =>
 export type BackgroundWork = { id?: string; type?: string; description?: string; command?: string; name?: string }
 const LONG_LIVED = new RegExp(
   [
-    // the package manager's own flags may come first (`pnpm --filter web dev`); a script or folder named like a server
-    // that ends in a build (`pnpm --filter dev build`) still ends
-    String.raw`\b(npm|pnpm|yarn|bun)(\.cmd)?\s+(-[\w-]+([= ]\s*[^\s-]\S*)?\s+)*(run\s+)?(dev|start|serve|preview|watch)\b(?!\s+(run\s+)?build\b)`,
-    String.raw`\btauri\s+dev\b|\b(npx|bunx)(\.cmd)?\s+serve\b|\btsc\b[^;&|]*\s-w\b`,
+    // scripts: the package manager's own flags may come first (`pnpm --filter web dev`); a script or folder named like a
+    // server that ends in a build (`pnpm --filter dev build`) still ends
+    String.raw`\b(npm|pnpm|yarn|bun)(\.cmd)?\s+(-[\w-]+([= ]\s*[^\s-]\S*)?\s+)*(run\s+)?(dev|start|serve|preview|watch|storybook)\b(?!\s+(run\s+)?build\b)`,
     // a script whose whole file name says server; `build-server.mjs` is a build
     String.raw`\b(node|tsx|bun)\s+(-\S+\s+)*([^\s;&|]*[\\/])?(dev|server|serve)\.[cm]?[jt]s\b`,
-    String.raw`\b(next|nuxt|vite|astro|remix|webpack|wrangler|expo|ng|storybook|hugo|netlify|vercel|deno\s+task)\s+(dev|serve|server|start|preview)\b`,
-    String.raw`\bvite\s*($|[;&|])|\bvite\s+-(?![^;&|]*\bbuild\b)`,
-    // gh's own --watch (`gh pr checks 12 --watch`) ends with the checks it waits for
-    String.raw`(?<!\bgh(\.exe)?\s[^;&|]*)--watch\b(?!=false)|\bcargo\s+watch\b|\btail\b[^|;&]*\s-[a-zA-Z]*[fF]\b`,
-    String.raw`\b(nodemon|http-server|live-server|uvicorn|gunicorn|ngrok|runserver)\b|\bhttp\.server\b|\bjupyter\s+(lab|notebook)\b|\bflask\s+run\b|\brails\s+s(erver)?\b`,
+    // front-end tools
+    String.raw`\b(next|nuxt|vite|astro|remix|webpack|wrangler|expo|ng|storybook|hugo|netlify|vercel|deno\s+task|turbo|nx|rsbuild|tauri|electron-vite|svelte-kit|ember|docusaurus|gatsby|react-scripts|vue-cli-service)\s+(run\s+)?(dev|develop|serve|server|start|preview)\b`,
+    String.raw`\bvite\s*($|[;&|])|\bvite\s+-(?![^;&|]*\bbuild\b)|\b(npx|bunx)(\.cmd)?\s+serve\b|\bparcel\s+(serve|watch)\b|\bfirebase\s+emulators:start\b`,
+    // watchers and followed output; gh's own --watch (`gh pr checks 12 --watch`) ends with the checks it waits for
+    String.raw`(?<!\bgh(\.exe)?\s[^;&|]*)--watch(All)?\b(?!=false)|\btsc\b[^;&|]*\s-w\b|\b(cargo|dotnet|tsx)\s+watch\b|\b(watchexec|fswatch|ts-node-dev)\b`,
+    String.raw`\btail\b[^|;&]*\s(-[a-zA-Z]*[fF]|--follow)\b|\bjournalctl\b[^|;&]*\s(-f|--follow)\b`,
+    String.raw`\b(docker|compose|kubectl|stern)\b[^|;&]*\slogs\b[^|;&]*\s(-f|--follow)\b`,
+    // servers, by language
+    String.raw`\b(nodemon|http-server|live-server|uvicorn|gunicorn|hypercorn|daphne|runserver|puma|redis-server|mongod)\b|\bhttp\.server\b`,
+    String.raw`\bjupyter\s+(lab|notebook)\b|\bflask\s+run\b|\bfastapi\s+(dev|run)\b|\bstreamlit\s+run\b|\brails\s+s(erver)?\b`,
+    String.raw`\bphp\s+-S\b|\bartisan\s+serve\b|\bspring-boot:run\b|\bbootRun\b|\bollama\s+serve\b|\bcaddy\s+run\b`,
+    // tunnels and containers held in the foreground
+    String.raw`\bngrok\b|\bcloudflared\s+tunnel\b|\bkubectl\s+port-forward\b|\bminikube\s+tunnel\b|\bssh\b[^|;&]*\s-[a-zA-Z]*N\b`,
     String.raw`\bdocker[ -]compose\s+up\b(?!.*\s(-d|--detach)\b)`,
   ].join('|'),
   'i',
