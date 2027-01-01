@@ -4,6 +4,14 @@ What changes for whoever uses Then, newest first. Earlier versions are in the [r
 
 Lo que cambia para quien usa Then, lo más nuevo primero. Las versiones anteriores están en los [releases](https://github.com/gaboxdev/then/releases).
 
+## 1.2.1 (2026-12-31)
+
+- A background shell that never exits (a dev server, a tunnel, followed logs) is recognized beyond the JavaScript tools: PHP, Python, Java, Docker, kubectl, ssh. The band no longer waits for one of those, and the options come at the end of the turn.
+
+---
+
+- Una terminal de fondo que nunca termina (un servidor de desarrollo, un túnel, registros en vivo) se reconoce más allá de las herramientas de JavaScript: PHP, Python, Java, Docker, kubectl, ssh. La banda ya no se queda esperando una de esas, y las opciones llegan al final del turno.
+
 ## 1.2.0 (2026-12-23)
 
 **English**
